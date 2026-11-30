@@ -1,13 +1,13 @@
 # agy-statusline
 
-Barra de estado personalizada (*custom statusline*) para **Antigravity CLI (`agy`)** que muestra en tiempo real el consumo de cuota de tokens (**Día**, **Semana** y **Mes**), el estado del agente, el directorio actual, la rama de Git y el modelo activo.
+Barra de estado personalizada (*custom statusline*) para **Antigravity CLI (`agy`)** que muestra en tiempo real el consumo de cuota de tokens (**Día / 5h** y **Semana**), el estado del agente, el directorio actual, la rama de Git y el modelo activo.
 
 ---
 
 ## Vista previa
 
 ```text
- ● active agy-statusline (main)                    [Day: 14.5% | Week: 42.0% | Month: 9.7%]  [Gemini 2.5 Pro] 
+ ● active agy-statusline (main)                              [Day: 14.5% | Week: 42.0%]  [Gemini 2.5 Pro] 
 ```
 
 ### Diseño adaptativo (Responsive)
@@ -16,10 +16,10 @@ El script mide automáticamente el ancho de tu terminal y adapta la vista para e
 
 | Ancho de terminal | Formato mostrado |
 | :--- | :--- |
-| **>= 95 columnas** | `● active carpeta (rama)          [Day: 14.5% | Week: 42.0% | Month: 9.7%]  [Modelo]` |
-| **< 95 columnas** | `● active carpeta (rama)          [D: 14.5% | W: 42.0% | M: 9.7%]  [Modelo]` |
-| **Compacto** | `● active                         [D: 14.5% | W: 42.0% | M: 9.7%]  [Modelo]` |
-| **Mínimo** | `● active                         [14.5%|42.0%|9.7%] [Modelo]` |
+| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% | Week: 42.0%]  [Modelo]` |
+| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% | W: 42.0%]  [Modelo]` |
+| **Compacto** | `● active                                   [D: 14.5% | W: 42.0%]  [Modelo]` |
+| **Mínimo** | `● active                                   [14.5%|42.0%] [Modelo]` |
 
 ### Código de colores por consumo
 
@@ -102,8 +102,6 @@ Una vez instalado, `agy` ejecutará el script automáticamente en cada actualiza
 
 ## ¿Cómo funciona el cálculo de consumo?
 
-1. **Detección automática de proveedor**:
-   * Si usas un modelo nativo (**Gemini**), lee las cuotas `gemini-5h` (diaria/5 horas) y `gemini-weekly` (semanal).
-   * Si usas un modelo de terceros (**Claude / Sonnet / Opus / Haiku / GPT**), cambia automáticamente a las cuotas `3p-5h` y `3p-weekly`.
-2. **Seguimiento mensual (`Month`)**:
-   * Si el payload de `agy` no incluye cuota mensual directa, el script registra el pico máximo de consumo de cada ciclo semanal en `~/.gemini/antigravity-cli/cache/token_tracker.json` y estima el consumo acumulado del mes dividiendo entre `4.33` semanas promedio por mes.
+* **Detección automática de proveedor**:
+  * Si usas un modelo nativo (**Gemini**), lee las cuotas `gemini-5h` (ventana diaria/5 horas) y `gemini-weekly` (ventana semanal de 7 días).
+  * Si usas un modelo de terceros (**Claude / Sonnet / Opus / Haiku / GPT**), cambia automáticamente a las cuotas `3p-5h` y `3p-weekly`.

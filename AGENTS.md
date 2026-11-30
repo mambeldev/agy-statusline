@@ -33,7 +33,7 @@ python3 ./statusline.py --install-here
 
 ## Verificación (opcional)
 
-El comando `--install` ya muestra una vista previa automáticamente, pero si deseas probar el renderizado en cualquier momento sin alterar el caché mensual:
+El comando `--install` ya muestra una vista previa automáticamente, pero si deseas probar el renderizado en cualquier momento:
 
 ```bash
 python3 ./statusline.py --test
