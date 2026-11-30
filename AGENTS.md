@@ -1,12 +1,12 @@
 # AI Installation Instructions (`agy-statusline`)
 
-Este documento está diseñado para **agentes de IA** (como Antigravity CLI `agy`, Claude Code, Cursor, etc.). Cuando el usuario te pida instalar, configurar, verificar o desinstalar este proyecto, sigue estos pasos.
+Este documento está diseñado para **agentes de IA** (como Antigravity CLI `agy`, Claude Code, Cursor, etc.). Cuando el usuario te pida instalar, actualizar, configurar, verificar o desinstalar este proyecto, sigue estos pasos.
 
 ---
 
 ## Objetivo
 
-Instalar `statusline.py` y registrarlo en `~/.gemini/antigravity-cli/settings.json` sin perder ninguna otra configuración existente del usuario, usando el auto-instalador integrado en el propio script (compatible con Python 3.7+, incluido el `/usr/bin/python3` 3.9 nativo de macOS, sin dependencias externas).
+Instalar `statusline.py`, crear el comando global `~/.local/bin/agy-statusline` y registrarlo en `~/.gemini/antigravity-cli/settings.json` sin perder ninguna otra configuración existente del usuario, usando el auto-instalador integrado (compatible con Python 3.7+, incluido el `/usr/bin/python3` 3.9 nativo de macOS, sin dependencias externas).
 
 ---
 
@@ -24,10 +24,22 @@ python3 ./statusline.py --install
 python3 ./statusline.py --install-here
 ```
 
-> **Nota sobre Sandbox:** El comando `--install` escribe en `~/.gemini/antigravity-cli/`. Si el sandbox bloquea la escritura en `~/.gemini/antigravity-cli/` (`PermissionError`), vuelve a ejecutar `python3 ./statusline.py --install` con `BypassSandbox: true`, o indícale al usuario que ejecute dentro de `agy`:
+> **Nota sobre Sandbox:** El comando `--install` escribe en `~/.gemini/antigravity-cli/` y `~/.local/bin/`. Si el sandbox bloquea la escritura (`PermissionError` / `OSError`), vuelve a ejecutar `python3 ./statusline.py --install` con `BypassSandbox: true`, o indícale al usuario que ejecute dentro de `agy`:
 > ```text
 > /statusline ~/.gemini/antigravity-cli/statusline.py
 > ```
+
+---
+
+## Actualización en 1 paso
+
+Si el usuario ya lo tiene instalado y pide actualizarlo desde GitHub:
+
+```bash
+agy-statusline update
+```
+
+*(Si el comando aún no estaba enlazado en `~/.local/bin/`, ejecuta `python3 ~/.gemini/antigravity-cli/statusline.py --update`, con `BypassSandbox: true` si el sandbox bloquea red o escritura en `~/.gemini/`).*
 
 ---
 

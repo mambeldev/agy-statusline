@@ -16,10 +16,10 @@ El script mide automáticamente el ancho de tu terminal y adapta la vista para e
 
 | Ancho de terminal | Formato mostrado |
 | :--- | :--- |
-| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% | Week: 42.0%]  [Modelo]` |
-| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% | W: 42.0%]  [Modelo]` |
-| **Compacto** | `● active                                   [D: 14.5% | W: 42.0%]  [Modelo]` |
-| **Mínimo** | `● active                                   [14.5%|42.0%] [Modelo]` |
+| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% \| Week: 42.0%]  [Modelo]` |
+| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% \| W: 42.0%]  [Modelo]` |
+| **Compacto** | `● active                                   [D: 14.5% \| W: 42.0%]  [Modelo]` |
+| **Mínimo** | `● active                                   [14.5%\|42.0%] [Modelo]` |
 
 ### Código de colores por consumo
 
@@ -37,66 +37,70 @@ El script mide automáticamente el ancho de tu terminal y adapta la vista para e
 
 ---
 
-## Instalación en 1 comando
+## Instalación rápida (1 línea, sin clonar repositorio)
 
-Coloca `statusline.py` en cualquier carpeta (o clona este repositorio) y ejecuta:
+Ejecuta en tu terminal:
 
 ```bash
-python3 statusline.py --install
+curl -fsSL https://raw.githubusercontent.com/mambeldev/agy-statusline/main/statusline.py -o /tmp/statusline.py && python3 /tmp/statusline.py --install
 ```
 
+*(O si ya clonaste el repositorio, ejecuta `python3 statusline.py --install`).*
+
 Este comando:
-1. Copia el script a `~/.gemini/antigravity-cli/statusline.py` y le asigna permisos de ejecución (`chmod +x`).
-2. Actualiza `~/.gemini/antigravity-cli/settings.json` conservando intactas todas tus demás configuraciones.
-3. Muestra una vista previa en tu terminal para confirmar que funciona.
-
-### Otras opciones del script
-
-El script valida estrictamente los comandos recibidos (si escribes una palabra inválida como `iff`, mostrará un error sin dañar tu configuración):
-
-* **Activar (y reparar automáticamente la ruta en `settings.json` si se desconfiguró):**
-  ```bash
-  python3 statusline.py on
-  ```
-* **Desactivar temporalmente desde la terminal:**
-  ```bash
-  python3 statusline.py off
-  ```
-* **Instalar sin mover el archivo (usarlo desde donde lo colocaste):**
-  ```bash
-  python3 statusline.py --install-here
-  ```
-* **Probar cómo se ve la barra en tu terminal actual:**
-  ```bash
-  python3 statusline.py --test
-  ```
-* **Desinstalar y restaurar la barra original de `agy`:**
-  ```bash
-  python3 statusline.py --uninstall
-  ```
+1. Instala el script en `~/.gemini/antigravity-cli/statusline.py` con permisos de ejecución.
+2. Crea el comando global **`agy-statusline`** en `~/.local/bin/agy-statusline` (el mismo directorio que usa `agy`).
+3. Configura `~/.gemini/antigravity-cli/settings.json` conservando intactos todos tus demás ajustes.
 
 ---
 
-## Instalación con IA
+## Cómo actualizar
+
+Desde cualquier carpeta en tu terminal, ejecuta:
+
+```bash
+agy-statusline update
+```
+
+Descargará automáticamente la última versión desde GitHub usando la librería estándar de Python y te indicará si hubo cambios (`v1.x.x -> v1.y.y`).
+
+---
+
+## Comandos del CLI `agy-statusline`
+
+El comando valida estrictamente las palabras clave recibidas (si escribes un argumento inválido, mostrará un mensaje de error sin modificar tu configuración):
+
+* `agy-statusline update` — Descarga e instala la última versión desde GitHub.
+* `agy-statusline on` — Activa la barra (y repara automáticamente `settings.json` si la ruta se desconfiguró).
+* `agy-statusline off` — Desactiva temporalmente la barra personalizada.
+* `agy-statusline test` — Muestra una vista previa en tu terminal actual.
+* `agy-statusline version` — Muestra la versión instalada.
+* `agy-statusline uninstall` — Elimina la configuración personalizada, el comando global y restaura la barra original de `agy`.
+
+*(Nota: si clonaste el repositorio para desarrollo local y prefieres usar el archivo directo sin copiarlo, ejecuta `python3 statusline.py --install-here`).*
+
+---
+
+## Instalación o actualización con IA
 
 Si estás usando **Antigravity (`agy`)**, Claude Code o Cursor, pídele al agente:
 
-> *"Instala este statusline para agy."*
+> *"Instala (o actualiza) este statusline para agy."*
 
-El archivo [`AGENTS.md`](./AGENTS.md) guía al agente para ejecutar `python3 ./statusline.py --install` en un solo paso.
+El archivo [`AGENTS.md`](./AGENTS.md) guía al agente para ejecutar el instalador/actualizador integrado en un solo paso.
 
 ---
 
-## Comandos útiles dentro de `agy`
+## Comandos útiles dentro del chat de `agy`
 
-Una vez instalado, `agy` ejecutará el script automáticamente en cada actualización de estado. También puedes controlarlo desde dentro de `agy` con:
+También puedes alternar la barra desde dentro de una sesión abierta de `agy`:
 
 * `/statusline` — **(Recomendado)** Alterna entre activar y desactivar la barra personalizada sin riesgo de errores de tipeo.
 * `/statusline on` — Activa la barra personalizada.
 * `/statusline off` — Desactiva temporalmente la barra personalizada y vuelve a la predeterminada.
 * `/statusline reset` — Elimina la configuración personalizada y restaura la barra original de `agy`.
 
-> **⚠️ Nota importante sobre `/statusline` en `agy`:** El comando interno `/statusline <argumento>` pertenece al cliente `agy`. Si dentro de `agy` escribes una palabra que no sea `on`, `off`, `enable`, `disable`, `reset` o `delete` (por ejemplo, `/statusline iff` por error de tipeo), `agy` creerá que `"iff"` es la ruta de un nuevo script y sobrescribirá `settings.json`. Si eso te ocurre, recupéralo ejecutando `/statusline ~/.gemini/antigravity-cli/statusline.py` dentro de `agy`, o `python3 statusline.py on` en tu terminal.
+> **⚠️ Nota importante sobre `/statusline` en `agy`:** El comando interno `/statusline <argumento>` pertenece al cliente `agy`. Si dentro de `agy` escribes una palabra que no sea `on`, `off`, `enable`, `disable`, `reset` o `delete` (por ejemplo, `/statusline iff` por error de tipeo), `agy` creerá que `"iff"` es la ruta de un nuevo script y sobrescribirá `settings.json`. Si eso te ocurre, recupéralo ejecutando **`agy-statusline on`** en tu terminal (o `/statusline ~/.gemini/antigravity-cli/statusline.py` dentro de `agy`).
 
 ---
 

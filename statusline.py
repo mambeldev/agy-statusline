@@ -5,40 +5,59 @@ Displays token consumption (% Day/5h, % Week) in English without emojis,
 positioned at the bottom right immediately to the left of the active model.
 
 Compatible with Python 3.7+ (works out of the box with macOS system Python 3.9).
-Includes built-in installer and command validation:
-  python3 statusline.py on | enable     # Enable (and repair command path in settings.json)
-  python3 statusline.py off | disable   # Disable statusline in settings.json
-  python3 statusline.py reset | delete  # Remove from settings.json & restore default
-  python3 statusline.py --install       # Copy to ~/.gemini/antigravity-cli/ & configure settings.json
-  python3 statusline.py --install-here  # Run directly from current path & configure settings.json
-  python3 statusline.py --uninstall     # Remove from settings.json & delete installed script
-  python3 statusline.py --test          # Preview statusline in terminal
-  python3 statusline.py --help          # Show this help message
+Commands (via `agy-statusline <cmd>` or `python3 statusline.py <cmd>`):
+  install   | --install       Copy to ~/.gemini/antigravity-cli/, link `agy-statusline` & configure settings.json
+              --install-here  Run directly from current file path & configure settings.json
+  update    | --update        Download and install the latest version from GitHub
+  on        | enable          Enable statusline (and repair command path in settings.json)
+  off       | disable         Disable statusline in settings.json
+  uninstall | --uninstall     Remove from settings.json & delete installed files
+  test      | --test          Preview statusline in terminal
+  version   | --version       Show current version
+  help      | --help          Show this help message
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import shutil
+import ssl
 import stat
 import sys
+import urllib.error
+import urllib.request
 
+__version__ = "1.2.0"
+
+RAW_UPDATE_URL = "https://raw.githubusercontent.com/mambeldev/agy-statusline/main/statusline.py"
 AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
 INSTALLED_SCRIPT_PATH = os.path.join(AGY_DIR, "statusline.py")
 SETTINGS_PATH = os.path.join(AGY_DIR, "settings.json")
+LOCAL_BIN_DIR = os.path.expanduser("~/.local/bin")
+CLI_SYMLINK_PATH = os.path.join(LOCAL_BIN_DIR, "agy-statusline")
 
 RESERVED_COMMANDS = (
+    "install",
+    "--install",
+    "--install-here",
+    "update",
+    "--update",
     "on",
     "enable",
     "off",
     "disable",
     "reset",
     "delete",
-    "--install",
-    "--install-here",
+    "uninstall",
     "--uninstall",
+    "test",
     "--test",
+    "version",
+    "--version",
+    "-v",
+    "help",
     "--help",
     "-h",
 )
@@ -168,6 +187,20 @@ def make_executable(path: str) -> None:
     os.chmod(path, current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def ensure_cli_symlink(target_path: str) -> bool:
+    """Creates or updates ~/.local/bin/agy-statusline symlink pointing to target_path."""
+    try:
+        os.makedirs(LOCAL_BIN_DIR, exist_ok=True)
+        tmp_link = CLI_SYMLINK_PATH + ".tmp"
+        if os.path.lexists(tmp_link):
+            os.remove(tmp_link)
+        os.symlink(target_path, tmp_link)
+        os.replace(tmp_link, CLI_SYMLINK_PATH)
+        return True
+    except OSError:
+        return False
+
+
 def sample_payload() -> dict:
     """Returns a sample payload for testing and previewing the statusline."""
     try:
@@ -191,8 +224,8 @@ def sample_payload() -> dict:
 
 
 def install(in_place: bool = False) -> int:
-    """Installs statusline.py and updates ~/.gemini/antigravity-cli/settings.json."""
-    src_path = os.path.abspath(__file__)
+    """Installs statusline.py, creates CLI symlink, and updates settings.json."""
+    src_path = os.path.realpath(os.path.abspath(__file__))
     target_path = src_path if in_place else INSTALLED_SCRIPT_PATH
     command_str = src_path if in_place else "~/.gemini/antigravity-cli/statusline.py"
 
@@ -221,8 +254,12 @@ def install(in_place: bool = False) -> int:
             json.dump(settings_data, f, indent=2)
             f.write("\n")
 
-        print(f"✔ Script configurado en: {target_path}")
+        linked = ensure_cli_symlink(target_path)
+
+        print(f"✔ agy-statusline v{__version__} configurado en: {target_path}")
         print(f"✔ Ajustes actualizados en: {SETTINGS_PATH}")
+        if linked:
+            print(f"✔ Comando global disponible: agy-statusline (en {CLI_SYMLINK_PATH})")
         print("\nVista previa:")
         print(render_statusline(sample_payload()))
         return 0
@@ -236,8 +273,89 @@ def install(in_place: bool = False) -> int:
         return 1
 
 
+def build_ssl_context() -> ssl.SSLContext:
+    """Builds a verified SSL context compatible with macOS system and python.org builds."""
+    ctx = ssl.create_default_context()
+    if not ctx.get_ca_certs() and os.path.exists("/etc/ssl/cert.pem"):
+        ctx.load_verify_locations(cafile="/etc/ssl/cert.pem")
+    return ctx
+
+
+def extract_version(source: str) -> str:
+    """Extracts __version__ string from script source."""
+    match = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', source, re.MULTILINE)
+    return match.group(1) if match else "unknown"
+
+
+def update() -> int:
+    """Downloads the latest statusline.py from GitHub and updates the installed script."""
+    target_path = (
+        INSTALLED_SCRIPT_PATH
+        if os.path.exists(INSTALLED_SCRIPT_PATH)
+        else os.path.realpath(os.path.abspath(__file__))
+    )
+
+    req = urllib.request.Request(
+        RAW_UPDATE_URL,
+        headers={
+            "User-Agent": f"agy-statusline/{__version__}",
+            "Cache-Control": "no-cache",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=10, context=build_ssl_context()) as resp:
+            raw_bytes = resp.read()
+    except urllib.error.URLError as exc:
+        print(f"✖ Error al conectar con GitHub para actualizar: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        new_source = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        print("✖ Error: La respuesta descargada no es un archivo UTF-8 válido.", file=sys.stderr)
+        return 1
+
+    if not new_source.startswith("#!/usr/bin/env python3") or "def render_statusline(" not in new_source:
+        print("✖ Error: El archivo descargado no parece una versión válida de agy-statusline.", file=sys.stderr)
+        return 1
+
+    remote_version = extract_version(new_source)
+
+    current_bytes = b""
+    if os.path.exists(target_path):
+        try:
+            with open(target_path, "rb") as f:
+                current_bytes = f.read()
+        except OSError:
+            pass
+
+    if hashlib.sha256(current_bytes).digest() == hashlib.sha256(raw_bytes).digest():
+        ensure_cli_symlink(target_path)
+        print(f"✔ Ya tienes la última versión instalada (v{remote_version}).")
+        return 0
+
+    try:
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        tmp_path = target_path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            f.write(raw_bytes)
+        make_executable(tmp_path)
+        os.replace(tmp_path, target_path)
+        ensure_cli_symlink(target_path)
+    except OSError as exc:
+        print(f"✖ No se pudo escribir la actualización en {target_path}: {exc}", file=sys.stderr)
+        return 1
+
+    if remote_version != __version__:
+        print(f"✔ agy-statusline actualizado de v{__version__} a v{remote_version}.")
+    else:
+        print(f"✔ agy-statusline actualizado a la última revisión (v{remote_version}).")
+    return 0
+
+
 def uninstall() -> int:
-    """Removes statusLine from settings.json and cleans up the installed script."""
+    """Removes statusLine from settings.json and cleans up the installed script and symlink."""
     try:
         if os.path.exists(SETTINGS_PATH):
             with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
@@ -250,7 +368,11 @@ def uninstall() -> int:
                     f.write("\n")
                 print(f"✔ Clave 'statusLine' eliminada de {SETTINGS_PATH}")
 
-        if os.path.exists(INSTALLED_SCRIPT_PATH) and os.path.abspath(__file__) != os.path.abspath(INSTALLED_SCRIPT_PATH):
+        if os.path.lexists(CLI_SYMLINK_PATH):
+            os.remove(CLI_SYMLINK_PATH)
+            print(f"✔ Comando global eliminado: {CLI_SYMLINK_PATH}")
+
+        if os.path.exists(INSTALLED_SCRIPT_PATH):
             os.remove(INSTALLED_SCRIPT_PATH)
             print(f"✔ Archivo eliminado: {INSTALLED_SCRIPT_PATH}")
 
@@ -276,7 +398,7 @@ def set_enabled(enabled: bool) -> int:
         target_cmd = (
             "~/.gemini/antigravity-cli/statusline.py"
             if os.path.exists(INSTALLED_SCRIPT_PATH)
-            else os.path.abspath(__file__)
+            else os.path.realpath(os.path.abspath(__file__))
         )
 
         status_cfg = settings_data.get("statusLine")
@@ -316,40 +438,46 @@ def main() -> None:
             bad = invalid_args[0] if invalid_args else " ".join(args)
             print(
                 f"✖ Error: '{bad}' no es un comando válido.\n"
-                f"Palabras clave permitidas: {', '.join(RESERVED_COMMANDS)}",
+                "Comandos permitidos: install, update, on, off, reset, uninstall, test, version, help",
                 file=sys.stderr,
             )
             sys.exit(1)
 
         cmd = args[0]
-        if cmd in ("--install",):
+        if cmd in ("install", "--install"):
             sys.exit(install(in_place=False))
-        if cmd in ("--install-here",):
+        if cmd == "--install-here":
             sys.exit(install(in_place=True))
+        if cmd in ("update", "--update"):
+            sys.exit(update())
         if cmd in ("on", "enable"):
             sys.exit(set_enabled(True))
         if cmd in ("off", "disable"):
             sys.exit(set_enabled(False))
-        if cmd in ("--uninstall", "reset", "delete"):
+        if cmd in ("uninstall", "--uninstall", "reset", "delete"):
             sys.exit(uninstall())
-        if cmd in ("--test",):
+        if cmd in ("test", "--test"):
             sys.stdout.write(render_statusline(sample_payload()) + "\n")
             sys.stdout.flush()
             sys.exit(0)
-        if cmd in ("--help", "-h"):
+        if cmd in ("version", "--version", "-v"):
+            print(f"agy-statusline v{__version__}")
+            sys.exit(0)
+        if cmd in ("help", "--help", "-h"):
             print(__doc__.strip())
             sys.exit(0)
 
     # If executed directly in an interactive terminal without arguments (no piped stdin),
-    # show a preview and installation hints instead of hanging on stdin.read().
+    # show a preview and CLI commands instead of hanging on stdin.read().
     if sys.stdin.isatty():
-        print("Vista previa de agy-statusline:")
+        print(f"agy-statusline v{__version__} — Vista previa:")
         print(render_statusline(sample_payload()))
-        print("\nOpciones de instalación rápida:")
-        print("  python3 statusline.py --install       # Copia a ~/.gemini/antigravity-cli/ y activa en settings.json")
-        print("  python3 statusline.py --install-here  # Usa el script en su ubicación actual y activa en settings.json")
-        print("  python3 statusline.py on | off        # Activa o desactiva la barra (repara la ruta si se dañó)")
-        print("  python3 statusline.py --uninstall     # Desinstala y restaura la barra por defecto")
+        print("\nComandos disponibles:")
+        print("  agy-statusline update                 # Descarga e instala la última versión desde GitHub")
+        print("  agy-statusline on | off               # Activa o desactiva la barra (repara la ruta si se dañó)")
+        print("  agy-statusline test                   # Muestra una vista previa en la terminal")
+        print("  agy-statusline uninstall              # Desinstala y restaura la barra por defecto")
+        print("  python3 statusline.py --install       # Instala por primera vez en ~/.gemini/antigravity-cli/")
         sys.exit(0)
 
     try:
