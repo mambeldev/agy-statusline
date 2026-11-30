@@ -2,6 +2,11 @@
 
 Todas las novedades y cambios relevantes de `agy-statusline` se documentan en este archivo.
 
+## [1.2.1] - 2026-11-30
+
+### Changed
+- Cambiado el separador visual entre consumo diario y semanal de `|` a `/` (`[Day: XX% / Week: XX%]`).
+
 ## [1.2.0] - 2026-11-30
 
 ### Added

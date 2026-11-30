@@ -29,7 +29,7 @@ import sys
 import urllib.error
 import urllib.request
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 RAW_UPDATE_URL = "https://raw.githubusercontent.com/mambeldev/agy-statusline/main/statusline.py"
 AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
@@ -151,9 +151,9 @@ def render_statusline(data: dict) -> str:
 
     # Choose full vs compact text based on terminal width
     if width >= 85:
-        tokens_indicator = f"\033[90m[Day:\033[0m {day_str} \033[90m| Week:\033[0m {week_str}\033[90m]\033[0m"
+        tokens_indicator = f"\033[90m[Day:\033[0m {day_str} \033[90m/ Week:\033[0m {week_str}\033[90m]\033[0m"
     else:
-        tokens_indicator = f"\033[90m[D:\033[0m {day_str} \033[90m| W:\033[0m {week_str}\033[90m]\033[0m"
+        tokens_indicator = f"\033[90m[D:\033[0m {day_str} \033[90m/ W:\033[0m {week_str}\033[90m]\033[0m"
 
     right_text = f"{tokens_indicator}  {model_badge}"
 
@@ -170,7 +170,7 @@ def render_statusline(data: dict) -> str:
         spacing = width - len(plain_left) - len(plain_right)
 
     if spacing < 1:
-        tokens_indicator = f"\033[90m[\033[0m{day_str}\033[90m|\033[0m{week_str}\033[90m]\033[0m"
+        tokens_indicator = f"\033[90m[\033[0m{day_str}\033[90m/\033[0m{week_str}\033[90m]\033[0m"
         right_text = f"{tokens_indicator} {model_badge}"
         plain_right = strip_ansi(right_text)
         spacing = width - len(plain_left) - len(plain_right)

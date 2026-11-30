@@ -7,7 +7,7 @@ Barra de estado personalizada (*custom statusline*) para **Antigravity CLI (`agy
 ## Vista previa
 
 ```text
- ● active agy-statusline (main)                              [Day: 14.5% | Week: 42.0%]  [Gemini 2.5 Pro] 
+ ● active agy-statusline (main)                              [Day: 14.5% / Week: 42.0%]  [Gemini 2.5 Pro] 
 ```
 
 ### Diseño adaptativo (Responsive)
@@ -16,10 +16,10 @@ El script mide automáticamente el ancho de tu terminal y adapta la vista para e
 
 | Ancho de terminal | Formato mostrado |
 | :--- | :--- |
-| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% \| Week: 42.0%]  [Modelo]` |
-| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% \| W: 42.0%]  [Modelo]` |
-| **Compacto** | `● active                                   [D: 14.5% \| W: 42.0%]  [Modelo]` |
-| **Mínimo** | `● active                                   [14.5%\|42.0%] [Modelo]` |
+| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% / Week: 42.0%]  [Modelo]` |
+| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% / W: 42.0%]  [Modelo]` |
+| **Compacto** | `● active                                   [D: 14.5% / W: 42.0%]  [Modelo]` |
+| **Mínimo** | `● active                                   [14.5%/42.0%] [Modelo]` |
 
 ### Código de colores por consumo
 
