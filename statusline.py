@@ -5,11 +5,15 @@ Displays token consumption (% Day, % Week, % Month) in English without emojis,
 positioned at the bottom right immediately to the left of the active model.
 
 Compatible with Python 3.7+ (works out of the box with macOS system Python 3.9).
-Includes built-in installer:
+Includes built-in installer and command validation:
+  python3 statusline.py on | enable     # Enable (and repair command path in settings.json)
+  python3 statusline.py off | disable   # Disable statusline in settings.json
+  python3 statusline.py reset | delete  # Remove from settings.json & restore default
   python3 statusline.py --install       # Copy to ~/.gemini/antigravity-cli/ & configure settings.json
   python3 statusline.py --install-here  # Run directly from current path & configure settings.json
   python3 statusline.py --uninstall     # Remove from settings.json & delete installed script
   python3 statusline.py --test          # Preview statusline in terminal
+  python3 statusline.py --help          # Show this help message
 """
 from __future__ import annotations
 
@@ -25,6 +29,21 @@ AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
 INSTALLED_SCRIPT_PATH = os.path.join(AGY_DIR, "statusline.py")
 SETTINGS_PATH = os.path.join(AGY_DIR, "settings.json")
 CACHE_PATH = os.path.join(AGY_DIR, "cache", "token_tracker.json")
+
+RESERVED_COMMANDS = (
+    "on",
+    "enable",
+    "off",
+    "disable",
+    "reset",
+    "delete",
+    "--install",
+    "--install-here",
+    "--uninstall",
+    "--test",
+    "--help",
+    "-h",
+)
 
 
 def strip_ansi(text: str) -> str:
@@ -304,22 +323,83 @@ def uninstall() -> int:
         return 1
 
 
+def set_enabled(enabled: bool) -> int:
+    """Enables or disables statusLine in settings.json and repairs the command path if corrupted."""
+    try:
+        os.makedirs(AGY_DIR, exist_ok=True)
+        settings_data = {}
+        if os.path.exists(SETTINGS_PATH):
+            with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+                if content:
+                    settings_data = json.loads(content)
+
+        target_cmd = (
+            "~/.gemini/antigravity-cli/statusline.py"
+            if os.path.exists(INSTALLED_SCRIPT_PATH)
+            else os.path.abspath(__file__)
+        )
+
+        status_cfg = settings_data.get("statusLine")
+        if not isinstance(status_cfg, dict):
+            status_cfg = {}
+
+        # Repair command if missing or corrupted by a typo in '/statusline <typo>'
+        current_cmd = status_cfg.get("command", "")
+        expanded_cmd = os.path.expanduser(current_cmd) if current_cmd else ""
+        if not current_cmd or (not os.path.exists(expanded_cmd) and "statusline.py" not in current_cmd):
+            status_cfg["command"] = target_cmd
+
+        status_cfg["type"] = "command"
+        status_cfg["enabled"] = enabled
+        status_cfg.setdefault("padding", 0)
+        status_cfg.setdefault("stack_with_default", False)
+        settings_data["statusLine"] = status_cfg
+
+        with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+            json.dump(settings_data, f, indent=2)
+            f.write("\n")
+
+        state_label = "activado" if enabled else "desactivado"
+        print(f"✔ Statusline {state_label} ({status_cfg['command']}).")
+        return 0
+    except OSError as exc:
+        print(f"⚠ Permiso denegado al modificar {SETTINGS_PATH} ({exc}).", file=sys.stderr)
+        return 1
+
+
 def main() -> None:
     args = sys.argv[1:]
 
-    if "--install" in args:
-        sys.exit(install(in_place=False))
-    if "--install-here" in args:
-        sys.exit(install(in_place=True))
-    if "--uninstall" in args:
-        sys.exit(uninstall())
-    if "--test" in args:
-        sys.stdout.write(render_statusline(sample_payload(), persist_cache=False) + "\n")
-        sys.stdout.flush()
-        sys.exit(0)
-    if "--help" in args or "-h" in args:
-        print(__doc__.strip())
-        sys.exit(0)
+    if args:
+        invalid_args = [a for a in args if a not in RESERVED_COMMANDS]
+        if invalid_args or len(args) > 1:
+            bad = invalid_args[0] if invalid_args else " ".join(args)
+            print(
+                f"✖ Error: '{bad}' no es un comando válido.\n"
+                f"Palabras clave permitidas: {', '.join(RESERVED_COMMANDS)}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        cmd = args[0]
+        if cmd in ("--install",):
+            sys.exit(install(in_place=False))
+        if cmd in ("--install-here",):
+            sys.exit(install(in_place=True))
+        if cmd in ("on", "enable"):
+            sys.exit(set_enabled(True))
+        if cmd in ("off", "disable"):
+            sys.exit(set_enabled(False))
+        if cmd in ("--uninstall", "reset", "delete"):
+            sys.exit(uninstall())
+        if cmd in ("--test",):
+            sys.stdout.write(render_statusline(sample_payload(), persist_cache=False) + "\n")
+            sys.stdout.flush()
+            sys.exit(0)
+        if cmd in ("--help", "-h"):
+            print(__doc__.strip())
+            sys.exit(0)
 
     # If executed directly in an interactive terminal without arguments (no piped stdin),
     # show a preview and installation hints instead of hanging on stdin.read().

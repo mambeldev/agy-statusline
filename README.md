@@ -52,6 +52,16 @@ Este comando:
 
 ### Otras opciones del script
 
+El script valida estrictamente los comandos recibidos (si escribes una palabra inválida como `iff`, mostrará un error sin dañar tu configuración):
+
+* **Activar (y reparar automáticamente la ruta en `settings.json` si se desconfiguró):**
+  ```bash
+  python3 statusline.py on
+  ```
+* **Desactivar temporalmente desde la terminal:**
+  ```bash
+  python3 statusline.py off
+  ```
 * **Instalar sin mover el archivo (usarlo desde donde lo colocaste):**
   ```bash
   python3 statusline.py --install-here
@@ -81,10 +91,12 @@ El archivo [`AGENTS.md`](./AGENTS.md) guía al agente para ejecutar `python3 ./s
 
 Una vez instalado, `agy` ejecutará el script automáticamente en cada actualización de estado. También puedes controlarlo desde dentro de `agy` con:
 
-* `/statusline` — Alterna entre activar y desactivar la barra personalizada.
+* `/statusline` — **(Recomendado)** Alterna entre activar y desactivar la barra personalizada sin riesgo de errores de tipeo.
 * `/statusline on` — Activa la barra personalizada.
 * `/statusline off` — Desactiva temporalmente la barra personalizada y vuelve a la predeterminada.
 * `/statusline reset` — Elimina la configuración personalizada y restaura la barra original de `agy`.
+
+> **⚠️ Nota importante sobre `/statusline` en `agy`:** El comando interno `/statusline <argumento>` pertenece al cliente `agy`. Si dentro de `agy` escribes una palabra que no sea `on`, `off`, `enable`, `disable`, `reset` o `delete` (por ejemplo, `/statusline iff` por error de tipeo), `agy` creerá que `"iff"` es la ruta de un nuevo script y sobrescribirá `settings.json`. Si eso te ocurre, recupéralo ejecutando `/statusline ~/.gemini/antigravity-cli/statusline.py` dentro de `agy`, o `python3 statusline.py on` en tu terminal.
 
 ---
 
