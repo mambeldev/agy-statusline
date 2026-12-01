@@ -2,6 +2,14 @@
 
 Todas las novedades y cambios relevantes de `agy-statusline` se documentan en este archivo.
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- Indicadores de tiempo de renovación junto al porcentaje diario y semanal:
+  - **Day / 5h:** Muestra la cuenta regresiva restante, ej. `(2h15m)` o `(45m)`.
+  - **Week:** Muestra el día de renovación en zona horaria local, ej. `(Fri)`, y cambia dinámicamente a `(Today 18h5m)` cuando se renueva en el día actual.
+- Escalado adaptativo adicional para conservar los tiempos de renovación en terminales de 80 columnas y ocultarlos automáticamente en paneles muy estrechos.
+
 ## [1.2.1] - 2026-11-30
 
 ### Changed

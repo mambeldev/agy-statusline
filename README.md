@@ -1,25 +1,32 @@
 # agy-statusline
 
-Barra de estado personalizada (*custom statusline*) para **Antigravity CLI (`agy`)** que muestra en tiempo real el consumo de cuota de tokens (**Día / 5h** y **Semana**), el estado del agente, el directorio actual, la rama de Git y el modelo activo.
+Barra de estado personalizada (*custom statusline*) para **Antigravity CLI (`agy`)** que muestra en tiempo real el consumo de cuota de tokens (**Día / 5h** y **Semana**), el tiempo restante de renovación, el estado del agente, el directorio actual, la rama de Git y el modelo activo.
 
 ---
 
 ## Vista previa
 
 ```text
- ● active agy-statusline (main)                              [Day: 14.5% / Week: 42.0%]  [Gemini 2.5 Pro] 
+ ● active agy-statusline (main)                [Day: 14.5% (2h15m) / Week: 42.0% (Fri)]  [Gemini 2.5 Pro] 
+```
+
+Cuando la cuota semanal se renueva el día de hoy (según tu zona horaria local), cambia automáticamente a cuenta regresiva:
+
+```text
+ ● active agy-statusline (main)         [Day: 14.5% (2h15m) / Week: 42.0% (Today 18h5m)]  [Gemini 2.5 Pro] 
 ```
 
 ### Diseño adaptativo (Responsive)
 
-El script mide automáticamente el ancho de tu terminal y adapta la vista para evitar cortes de línea:
+El script mide automáticamente el ancho de tu terminal y adapta la vista en niveles para evitar cortes de línea:
 
 | Ancho de terminal | Formato mostrado |
 | :--- | :--- |
-| **>= 85 columnas** | `● active carpeta (rama)                    [Day: 14.5% / Week: 42.0%]  [Modelo]` |
-| **< 85 columnas** | `● active carpeta (rama)                    [D: 14.5% / W: 42.0%]  [Modelo]` |
-| **Compacto** | `● active                                   [D: 14.5% / W: 42.0%]  [Modelo]` |
-| **Mínimo** | `● active                                   [14.5%/42.0%] [Modelo]` |
+| **>= 95 columnas** | `● active carpeta (rama)          [Day: 14.5% (2h15m) / Week: 42.0% (Fri)]  [Modelo]` |
+| **80 - 94 columnas** | `● active carpeta (rama)          [D: 14.5% (2h15m) / W: 42.0% (Fri)]  [Modelo]` |
+| **Compacto** | `● active                         [D: 14.5% (2h15m) / W: 42.0% (Fri)]  [Modelo]` |
+| **Reducido** | `● active                         [D: 14.5% / W: 42.0%]  [Modelo]` |
+| **Mínimo** | `● active                         [14.5%/42.0%] [Modelo]` |
 
 ### Código de colores por consumo
 
@@ -104,8 +111,11 @@ También puedes alternar la barra desde dentro de una sesión abierta de `agy`:
 
 ---
 
-## ¿Cómo funciona el cálculo de consumo?
+## ¿Cómo funciona el cálculo de consumo y renovación?
 
 * **Detección automática de proveedor**:
   * Si usas un modelo nativo (**Gemini**), lee las cuotas `gemini-5h` (ventana diaria/5 horas) y `gemini-weekly` (ventana semanal de 7 días).
   * Si usas un modelo de terceros (**Claude / Sonnet / Opus / Haiku / GPT**), cambia automáticamente a las cuotas `3p-5h` y `3p-weekly`.
+* **Tiempos de renovación (`reset_time`)**:
+  * **Día / 5h**: Muestra el tiempo restante para que se renueve el ciclo actual, por ejemplo `(2h15m)` o `(45m)`.
+  * **Semana**: Convierte la fecha de renovación a tu zona horaria local y muestra el día abreviado en inglés, por ejemplo `(Fri)`. Cuando el día de renovación coincide con hoy, cambia automáticamente a `(Today 18h5m)`.

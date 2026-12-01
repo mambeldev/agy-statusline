@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Custom Statusline for Antigravity CLI (agy)
-Displays token consumption (% Day/5h, % Week) in English without emojis,
-positioned at the bottom right immediately to the left of the active model.
+Displays token consumption and quota reset timers (% Day/5h, % Week) in English
+without emojis, positioned at the bottom right immediately to the left of the active model.
 
 Compatible with Python 3.7+ (works out of the box with macOS system Python 3.9).
 Commands (via `agy-statusline <cmd>` or `python3 statusline.py <cmd>`):
@@ -18,6 +18,7 @@ Commands (via `agy-statusline <cmd>` or `python3 statusline.py <cmd>`):
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import os
@@ -29,7 +30,7 @@ import sys
 import urllib.error
 import urllib.request
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 RAW_UPDATE_URL = "https://raw.githubusercontent.com/mambeldev/agy-statusline/main/statusline.py"
 AGY_DIR = os.path.expanduser("~/.gemini/antigravity-cli")
@@ -85,7 +86,91 @@ def format_percentage(pct: float | None) -> str:
     return f"{color}{pct:.1f}%\033[0m"
 
 
-def render_statusline(data: dict) -> str:
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_ISO_TIMESTAMP_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})$"
+)
+
+
+def parse_reset_time(ts: str | None) -> datetime.datetime | None:
+    """Parses an ISO-8601 / RFC3339 timestamp string into a timezone-aware datetime (Python 3.7+ safe)."""
+    if not ts or not isinstance(ts, str):
+        return None
+    match = _ISO_TIMESTAMP_RE.match(ts.strip())
+    if not match:
+        return None
+    year, month, day, hour, minute, second, frac, tz_str = match.groups()
+    microsecond = int((frac + "000000")[:6]) if frac else 0
+    if tz_str == "Z":
+        tz = datetime.timezone.utc
+    else:
+        sign = 1 if tz_str[0] == "+" else -1
+        digits = tz_str[1:].replace(":", "")
+        offset_mins = int(digits[:2]) * 60 + int(digits[2:4])
+        tz = datetime.timezone(datetime.timedelta(minutes=sign * offset_mins))
+    try:
+        return datetime.datetime(
+            int(year),
+            int(month),
+            int(day),
+            int(hour),
+            int(minute),
+            int(second),
+            microsecond,
+            tzinfo=tz,
+        )
+    except ValueError:
+        return None
+
+
+def format_countdown(total_seconds: float) -> str:
+    """Formats positive remaining seconds as compact 'XhYm', 'Xh', or 'Ym'."""
+    if total_seconds <= 0:
+        return ""
+    total_mins = max(1, int(total_seconds // 60))
+    hours, mins = divmod(total_mins, 60)
+    if hours > 0 and mins > 0:
+        return f"{hours}h{mins}m"
+    if hours > 0:
+        return f"{hours}h"
+    return f"{mins}m"
+
+
+def format_day_reset(reset_str: str | None, now: datetime.datetime | None = None) -> str:
+    """Formats daily/5h reset time as ' (2h15m)' in dim gray, or '' if unavailable/expired."""
+    reset_dt = parse_reset_time(reset_str)
+    if reset_dt is None:
+        return ""
+    now_utc = now or datetime.datetime.now(datetime.timezone.utc)
+    delta_secs = (reset_dt - now_utc).total_seconds()
+    countdown = format_countdown(delta_secs)
+    return f" \033[90m({countdown})\033[0m" if countdown else ""
+
+
+def format_week_reset(reset_str: str | None, now: datetime.datetime | None = None) -> str:
+    """Formats weekly reset as ' (Fri)' in local time, or ' (Today 18h5m)' if resetting today."""
+    reset_dt = parse_reset_time(reset_str)
+    if reset_dt is None:
+        return ""
+    now_utc = now or datetime.datetime.now(datetime.timezone.utc)
+    delta_secs = (reset_dt - now_utc).total_seconds()
+    if delta_secs <= 0:
+        return ""
+    local_tz = (
+        now.tzinfo
+        if (now is not None and now.tzinfo is not None and now.tzinfo != datetime.timezone.utc)
+        else datetime.datetime.now().astimezone().tzinfo
+    )
+    now_local = now_utc.astimezone(local_tz)
+    reset_local = reset_dt.astimezone(local_tz)
+    if reset_local.date() == now_local.date():
+        countdown = format_countdown(delta_secs)
+        return f" \033[90m(Today {countdown})\033[0m" if countdown else ""
+    weekday = WEEKDAYS[reset_local.weekday()]
+    return f" \033[90m({weekday})\033[0m"
+
+
+def render_statusline(data: dict, now: datetime.datetime | None = None) -> str:
     """Builds the formatted ANSI statusline string from an agy JSON payload."""
     # 1. Terminal width
     width = data.get("terminal_width") or 80
@@ -106,22 +191,28 @@ def render_statusline(data: dict) -> str:
 
     # Daily / 5h quota (note: Go omits remaining_fraction via omitempty when it is 0.0)
     day_rem = None
+    day_reset = None
     if day_key in quota and isinstance(quota[day_key], dict) and not quota[day_key].get("disabled"):
         day_rem = quota[day_key].get("remaining_fraction", 0.0)
+        day_reset = quota[day_key].get("reset_time")
     else:
         for k, v in quota.items():
             if ("5h" in k or "day" in k or "daily" in k) and isinstance(v, dict) and not v.get("disabled"):
                 day_rem = v.get("remaining_fraction", 0.0)
+                day_reset = v.get("reset_time")
                 break
 
     # Weekly quota
     week_rem = None
+    week_reset = None
     if week_key in quota and isinstance(quota[week_key], dict) and not quota[week_key].get("disabled"):
         week_rem = quota[week_key].get("remaining_fraction", 0.0)
+        week_reset = quota[week_key].get("reset_time")
     else:
         for k, v in quota.items():
             if ("week" in k or "weekly" in k) and isinstance(v, dict) and not v.get("disabled"):
                 week_rem = v.get("remaining_fraction", 0.0)
+                week_reset = v.get("reset_time")
                 break
 
     day_used = ((1.0 - day_rem) * 100.0) if day_rem is not None else None
@@ -146,32 +237,47 @@ def render_statusline(data: dict) -> str:
     # 5. Construct Right Side (Tokens indicator in English without emojis + Model badge)
     day_str = format_percentage(day_used)
     week_str = format_percentage(week_used)
+    day_time = format_day_reset(day_reset, now=now)
+    week_time = format_week_reset(week_reset, now=now)
 
     model_badge = f"\033[1;34m[{model_name}]\033[0m "
 
-    # Choose full vs compact text based on terminal width
-    if width >= 85:
-        tokens_indicator = f"\033[90m[Day:\033[0m {day_str} \033[90m/ Week:\033[0m {week_str}\033[90m]\033[0m"
-    else:
-        tokens_indicator = f"\033[90m[D:\033[0m {day_str} \033[90m/ W:\033[0m {week_str}\033[90m]\033[0m"
+    full_tokens = f"\033[90m[Day:\033[0m {day_str}{day_time} \033[90m/ Week:\033[0m {week_str}{week_time}\033[90m]\033[0m"
+    short_tokens = f"\033[90m[D:\033[0m {day_str}{day_time} \033[90m/ W:\033[0m {week_str}{week_time}\033[90m]\033[0m"
+    no_time_tokens = f"\033[90m[D:\033[0m {day_str} \033[90m/ W:\033[0m {week_str}\033[90m]\033[0m"
+    minimal_tokens = f"\033[90m[\033[0m{day_str}\033[90m/\033[0m{week_str}\033[90m]\033[0m"
 
+    tokens_indicator = full_tokens if width >= 95 else short_tokens
     right_text = f"{tokens_indicator}  {model_badge}"
 
-    # 6. Alignment & Width calculation
+    # 6. Alignment & Width calculation with progressive fallbacks
     plain_left = strip_ansi(left_text)
     plain_right = strip_ansi(right_text)
-
     spacing = width - len(plain_left) - len(plain_right)
 
-    # Fallbacks for narrower terminals
+    # Fallback 1: Switch Day/Week labels to D/W while keeping reset times & folder/branch
+    if spacing < 1 and tokens_indicator != short_tokens:
+        tokens_indicator = short_tokens
+        right_text = f"{tokens_indicator}  {model_badge}"
+        plain_right = strip_ansi(right_text)
+        spacing = width - len(plain_left) - len(plain_right)
+
+    # Fallback 2: Hide folder/branch on left while keeping D/W + reset times
     if spacing < 1:
         left_text = f" {state_badge}"
         plain_left = strip_ansi(left_text)
         spacing = width - len(plain_left) - len(plain_right)
 
+    # Fallback 3: Drop reset times if terminal is still too narrow
     if spacing < 1:
-        tokens_indicator = f"\033[90m[\033[0m{day_str}\033[90m/\033[0m{week_str}\033[90m]\033[0m"
-        right_text = f"{tokens_indicator} {model_badge}"
+        tokens_indicator = no_time_tokens
+        right_text = f"{tokens_indicator}  {model_badge}"
+        plain_right = strip_ansi(right_text)
+        spacing = width - len(plain_left) - len(plain_right)
+
+    # Fallback 4: Minimal percentages only
+    if spacing < 1:
+        right_text = f"{minimal_tokens} {model_badge}"
         plain_right = strip_ansi(right_text)
         spacing = width - len(plain_left) - len(plain_right)
 
@@ -207,17 +313,23 @@ def sample_payload() -> dict:
         cols = shutil.get_terminal_size((100, 20)).columns
     except Exception:
         cols = 100
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    day_reset = (now_utc + datetime.timedelta(hours=2, minutes=15, seconds=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    week_reset = (now_utc + datetime.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {
-        "terminal_width": max(cols, 80),
+        "terminal_width": max(cols, 100),
         "agent_state": "active",
         "cwd": os.getcwd(),
         "vcs": {"branch": "main"},
         "model": {"display_name": "Gemini 2.5 Pro"},
         "quota": {
-            "gemini-5h": {"remaining_fraction": 0.855},
+            "gemini-5h": {
+                "remaining_fraction": 0.855,
+                "reset_time": day_reset,
+            },
             "gemini-weekly": {
                 "remaining_fraction": 0.58,
-                "reset_time": "2099-01-01T00:00:00Z",
+                "reset_time": week_reset,
             },
         },
     }
